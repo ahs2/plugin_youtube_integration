@@ -1,0 +1,390 @@
+/* ==========================================================================
+   YouTube Médiathèque — Styles Frontend
+   Complète Bulma sans le surcharger
+   ========================================================================== */
+
+/* ──────────────────────────────────────────────
+   Section wrapper (intégration thème FSSF)
+   ────────────────────────────────────────────── */
+.ytm-section {
+    padding: 4rem 0 5rem;
+}
+
+.ytm-section__title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--ytm-dark);
+    margin: 0 0 0.4rem;
+    line-height: 1.2;
+}
+
+.ytm-section__subtitle {
+    color: var(--ytm-grey);
+    font-size: 1rem;
+    margin: 0;
+}
+
+.ytm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff1f1;
+    color: var(--ytm-red);
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid #ffd0d0;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+/* ──────────────────────────────────────────────
+   État plugin manquant
+   ────────────────────────────────────────────── */
+.ytm-plugin-missing {
+    text-align: center;
+    padding: 5rem 2rem;
+    background: var(--ytm-grey-light);
+    border-radius: 12px;
+    color: var(--ytm-grey);
+}
+
+.ytm-plugin-missing__icon {
+    color: #c0c0c0;
+    margin-bottom: 1rem;
+}
+
+.ytm-plugin-missing h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--ytm-dark);
+    margin: 0 0 0.5rem;
+}
+
+.ytm-plugin-missing p {
+    font-size: 0.95rem;
+    margin: 0;
+}
+
+.ytm-plugin-missing a {
+    color: var(--ytm-red);
+    text-decoration: underline;
+    margin-left: 6px;
+}
+
+/* ──────────────────────────────────────────────
+   Variables CSS
+   ────────────────────────────────────────────── */
+:root {
+    --ytm-red          : #ff0000;
+    --ytm-red-dark     : #cc0000;
+    --ytm-dark         : #0f0f0f;
+    --ytm-grey         : #606060;
+    --ytm-grey-light   : #f2f2f2;
+    --ytm-white        : #ffffff;
+    --ytm-radius       : 8px;
+    --ytm-shadow       : 0 2px 12px rgba(0, 0, 0, .12);
+    --ytm-shadow-hover : 0 8px 28px rgba(0, 0, 0, .20);
+    --ytm-transition   : 0.25s ease;
+    --ytm-modal-bg     : rgba(10, 10, 10, .88);
+}
+
+/* ──────────────────────────────────────────────
+   App wrapper
+   ────────────────────────────────────────────── */
+#ytm-app {
+    padding: 1.5rem 0;
+}
+
+/* ──────────────────────────────────────────────
+   Card
+   ────────────────────────────────────────────── */
+.ytm-card {
+    border-radius: var(--ytm-radius);
+    overflow: hidden;
+    box-shadow: var(--ytm-shadow);
+    border: none;
+    transition: transform var(--ytm-transition), box-shadow var(--ytm-transition);
+    background: var(--ytm-white);
+    opacity: 1;
+}
+
+/* Animation d'entrée */
+.ytm-card--new {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.ytm-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--ytm-shadow-hover);
+}
+
+/* ── Thumbnail ── */
+.ytm-card__thumb {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.ytm-card__thumb .image img {
+    transition: transform 0.4s ease;
+    object-fit: cover;
+    width: 100%;
+    height: 100%;
+}
+
+.ytm-card:hover .ytm-card__thumb .image img {
+    transform: scale(1.04);
+}
+
+/* ── Overlay sombre au hover ── */
+.ytm-card__thumb::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0);
+    transition: background var(--ytm-transition);
+    pointer-events: none;
+}
+
+.ytm-card:hover .ytm-card__thumb::after {
+    background: rgba(0, 0, 0, .25);
+}
+
+/* ── Bouton play ── */
+.ytm-play-btn {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    z-index: 1;
+}
+
+.ytm-play-btn svg {
+    width: 56px;
+    height: 40px;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity var(--ytm-transition), transform var(--ytm-transition);
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,.4));
+}
+
+.ytm-card:hover .ytm-play-btn svg {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.ytm-play-shape {
+    fill: var(--ytm-red);
+    transition: fill var(--ytm-transition);
+}
+
+.ytm-play-btn:hover .ytm-play-shape,
+.ytm-play-btn:focus .ytm-play-shape {
+    fill: var(--ytm-red-dark);
+}
+
+.ytm-play-arrow {
+    fill: var(--ytm-white);
+}
+
+.ytm-play-btn:focus {
+    outline: 3px solid var(--ytm-red);
+    outline-offset: -3px;
+}
+
+/* ── Corps de la card ── */
+.ytm-card__body {
+    padding: 1rem 1.25rem;
+}
+
+.ytm-card__date {
+    font-size: 0.75rem;
+    color: var(--ytm-grey);
+    margin: 0 0 0.4rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.ytm-card__title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ytm-dark);
+    margin: 0 0 0.35rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.ytm-card__channel {
+    font-size: 0.8rem;
+    color: var(--ytm-grey);
+    margin: 0;
+}
+
+/* ──────────────────────────────────────────────
+   Loader / Spinner
+   ────────────────────────────────────────────── */
+.ytm-loader {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem 0;
+}
+
+.ytm-spinner {
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+    border: 4px solid var(--ytm-grey-light);
+    border-top-color: var(--ytm-red);
+    border-radius: 50%;
+    animation: ytm-spin 0.7s linear infinite;
+}
+
+@keyframes ytm-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ──────────────────────────────────────────────
+   Sentinel (IntersectionObserver target)
+   ────────────────────────────────────────────── */
+#ytm-sentinel {
+    height: 1px;
+    width: 100%;
+    display: block;
+}
+
+/* ──────────────────────────────────────────────
+   Message de fin
+   ────────────────────────────────────────────── */
+.ytm-end-message {
+    text-align: center;
+    color: var(--ytm-grey);
+    font-size: 0.875rem;
+    padding: 1.5rem 0;
+    border-top: 1px solid var(--ytm-grey-light);
+    margin-top: 1rem;
+}
+
+/* ──────────────────────────────────────────────
+   Message d'erreur
+   ────────────────────────────────────────────── */
+.ytm-error-message {
+    text-align: center;
+    color: #cc0000;
+    background: #fce8e8;
+    border: 1px solid #f5c6c6;
+    border-radius: var(--ytm-radius);
+    padding: 1rem 1.5rem;
+    font-size: 0.9rem;
+}
+
+/* ──────────────────────────────────────────────
+   Modal
+   ────────────────────────────────────────────── */
+
+/* Override Bulma modal-background */
+#ytm-modal .modal-background {
+    background: var(--ytm-modal-bg);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.ytm-modal-content {
+    width: 90%;
+    max-width: 900px;
+    background: transparent;
+}
+
+/* Embed responsive 16/9 */
+.ytm-embed-wrap {
+    position: relative;
+    padding-bottom: 56.25%;
+    height: 0;
+    overflow: hidden;
+    border-radius: var(--ytm-radius);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+    background: var(--ytm-dark);
+}
+
+.ytm-embed-wrap iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+.ytm-modal-title {
+    color: var(--ytm-white);
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-top: 1rem;
+    padding: 0 1rem;
+    line-height: 1.4;
+}
+
+/* Bouton fermer */
+#ytm-modal-close {
+    right: -1rem;
+    top: -1rem;
+}
+
+/* ──────────────────────────────────────────────
+   Responsive
+   ────────────────────────────────────────────── */
+@media screen and ( max-width: 768px ) {
+    .ytm-card__title {
+        font-size: 0.88rem;
+    }
+
+    .ytm-play-btn svg {
+        opacity: 1;
+        transform: scale(0.9);
+    }
+
+    .ytm-modal-content {
+        width: 95%;
+    }
+
+    #ytm-modal-close {
+        right: 0.25rem;
+        top: -2.5rem;
+    }
+}
+
+@media screen and ( max-width: 480px ) {
+    .ytm-embed-wrap {
+        border-radius: 4px;
+    }
+}
+
+/* ──────────────────────────────────────────────
+   Accessibilité — focus visible
+   ────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .ytm-card,
+    .ytm-card__thumb .image img,
+    .ytm-play-btn svg,
+    .ytm-card--new {
+        transition: none;
+        animation: none;
+    }
+
+    .ytm-spinner {
+        animation: none;
+        border-top-color: var(--ytm-red);
+    }
+}
