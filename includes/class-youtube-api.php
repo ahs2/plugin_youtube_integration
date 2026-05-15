@@ -133,8 +133,15 @@ class Youtube_API {
             ];
         }
 
-        // Formatage des items
-        $items = array_map( [ $this, 'format_item' ], $data['items'] );
+        // Formatage + filtrage des items invalides (videoId manquant/invalide)
+        $items = array_values(
+            array_filter(
+                array_map( [ $this, 'format_item' ], $data['items'] ),
+                static function ( array $video ): bool {
+                    return ! empty( $video['id'] ) && preg_match( '/^[A-Za-z0-9_-]{11}$/', $video['id'] ) === 1;
+                }
+            )
+        );
 
         $result = [
             'items'         => $items,

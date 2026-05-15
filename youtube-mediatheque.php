@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       YouTube Médiathèque
  * Plugin URI:        https://github.com/ahs2/fssp
- * Description:       Médiathèque YouTube avec grille Bulma, infinite scroll, modal vidéo et système de cache transient.
+ * Description:       Médiathèque YouTube autonome (sans framework CSS), infinite scroll, lecteur intégré et cache transient.
  * Version:           1.0.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
@@ -47,12 +47,46 @@ function ytm_init() {
 
     // Enqueue frontend
     add_action( 'wp_enqueue_scripts', 'ytm_enqueue_frontend' );
+
+    // Fallback si l'utilisateur a saisi le token sans crochets dans la page.
+    add_filter( 'the_content', 'ytm_fix_plain_token_content', 20 );
+}
+
+/**
+ * Fallback: si le contenu est uniquement "youtube_mediatheque",
+ * on rend le shortcode automatiquement.
+ *
+ * @param string $content Contenu de la page.
+ * @return string
+ */
+function ytm_fix_plain_token_content( $content ) {
+    if ( is_admin() ) {
+        return $content;
+    }
+
+    if ( ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
+        return $content;
+    }
+
+    if ( strpos( $content, '[youtube_mediatheque' ) !== false ) {
+        return $content;
+    }
+
+    $plain_content = trim( wp_strip_all_tags( $content ) );
+
+    if ( $plain_content !== 'youtube_mediatheque' ) {
+        return $content;
+    }
+
+    return do_shortcode( '[youtube_mediatheque]' );
 }
 
 // ──────────────────────────────────────────────
 // Shortcode
 // ──────────────────────────────────────────────
 function ytm_render_shortcode( $atts ) {
+    ytm_enqueue_assets();
+
     $atts = shortcode_atts( [
         'per_page' => 12,
     ], $atts, 'youtube_mediatheque' );
@@ -66,7 +100,24 @@ function ytm_render_shortcode( $atts ) {
          data-per-page="<?php echo esc_attr( $per_page ); ?>"
          data-ajaxurl="<?php echo esc_attr( admin_url( 'admin-ajax.php' ) ); ?>">
 
-        <div id="ytm-grid" class="columns is-multiline is-variable is-3">
+        <section id="ytm-player" class="ytm-player" hidden aria-live="polite">
+            <div class="ytm-player__media">
+                <iframe
+                    id="ytm-player-frame"
+                    title="<?php esc_attr_e( 'Lecteur YouTube', 'youtube-mediatheque' ); ?>"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowfullscreen
+                    loading="lazy"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                ></iframe>
+            </div>
+            <div class="ytm-player__meta">
+                <h2 id="ytm-player-title" class="ytm-player__title"></h2>
+                <p id="ytm-player-channel" class="ytm-player__channel"></p>
+            </div>
+        </section>
+
+        <div id="ytm-grid" class="ytm-grid">
             <!-- Les vidéos sont injectées ici via JS -->
         </div>
 
@@ -79,15 +130,6 @@ function ytm_render_shortcode( $atts ) {
         <p id="ytm-end-message" class="ytm-end-message" style="display:none;">
             <?php esc_html_e( 'Toutes les vidéos ont été chargées.', 'youtube-mediatheque' ); ?>
         </p>
-    </div>
-
-    <!-- Modal vidéo -->
-    <div id="ytm-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="ytm-modal-title">
-        <div class="modal-background" id="ytm-modal-bg"></div>
-        <div class="modal-content ytm-modal-content">
-            <div id="ytm-modal-body"></div>
-        </div>
-        <button class="modal-close is-large" id="ytm-modal-close" aria-label="<?php esc_attr_e( 'Fermer', 'youtube-mediatheque' ); ?>"></button>
     </div>
     <?php
     return ob_get_clean();
@@ -109,6 +151,13 @@ function ytm_enqueue_frontend() {
         return;
     }
 
+    ytm_enqueue_assets();
+}
+
+/**
+ * Charge les assets frontend du plugin.
+ */
+function ytm_enqueue_assets() {
     wp_enqueue_style(
         'youtube-mediatheque',
         YTM_URL . 'assets/css/youtube.css',
@@ -132,12 +181,53 @@ register_activation_hook( __FILE__, 'ytm_activate' );
 register_deactivation_hook( __FILE__, 'ytm_deactivate' );
 
 function ytm_activate() {
-    // Rien à faire pour l'instant — les options sont créées via Settings API
+    ytm_maybe_create_mediatheque_page();
+    flush_rewrite_rules();
 }
 
 function ytm_deactivate() {
     // Purger tous les transients au désactivation
     ytm_purge_all_cache();
+    flush_rewrite_rules();
+}
+
+/**
+ * Cree ou retrouve la page publique de la mediatheque.
+ */
+function ytm_maybe_create_mediatheque_page() {
+    $stored_id = absint( get_option( 'ytm_mediatheque_page_id', 0 ) );
+
+    if ( $stored_id > 0 ) {
+        $stored_post = get_post( $stored_id );
+        if ( $stored_post instanceof WP_Post && $stored_post->post_type === 'page' && $stored_post->post_status !== 'trash' ) {
+            return $stored_id;
+        }
+    }
+
+    $known_slugs = [ 'youtube-mediatheque', 'mediatheque-youtube' ];
+
+    foreach ( $known_slugs as $slug ) {
+        $existing_post = get_page_by_path( $slug, OBJECT, 'page' );
+        if ( $existing_post instanceof WP_Post ) {
+            update_option( 'ytm_mediatheque_page_id', (int) $existing_post->ID );
+            return (int) $existing_post->ID;
+        }
+    }
+
+    $page_id = wp_insert_post( [
+        'post_type'    => 'page',
+        'post_status'  => 'publish',
+        'post_title'   => __( 'Mediatheque YouTube', 'youtube-mediatheque' ),
+        'post_name'    => 'youtube-mediatheque',
+        'post_content' => "[youtube_mediatheque per_page=\"12\"]",
+    ], true );
+
+    if ( ! is_wp_error( $page_id ) ) {
+        update_option( 'ytm_mediatheque_page_id', (int) $page_id );
+        return (int) $page_id;
+    }
+
+    return 0;
 }
 
 /**

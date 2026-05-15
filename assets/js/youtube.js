@@ -3,7 +3,7 @@
  *
  * - Infinite scroll via IntersectionObserver
  * - Chargement AJAX des vidéos
- * - Modal vidéo YouTube embed
+ * - Lecteur vidéo intégré
  * - Vanilla JS, aucune dépendance externe
  */
 
@@ -27,34 +27,47 @@
     const loader     = document.getElementById( 'ytm-loader' );
     const sentinel   = document.getElementById( 'ytm-sentinel' );
     const endMessage = document.getElementById( 'ytm-end-message' );
-    const modal      = document.getElementById( 'ytm-modal' );
-    const modalBody  = document.getElementById( 'ytm-modal-body' );
-    const modalClose = document.getElementById( 'ytm-modal-close' );
-    const modalBg    = document.getElementById( 'ytm-modal-bg' );
+    const player     = document.getElementById( 'ytm-player' );
+    const playerFrame   = document.getElementById( 'ytm-player-frame' );
+    const playerTitle   = document.getElementById( 'ytm-player-title' );
+    const playerChannel = document.getElementById( 'ytm-player-channel' );
+
+    if ( ! grid || ! loader || ! sentinel || ! endMessage || ! player || ! playerFrame || ! playerTitle || ! playerChannel ) {
+        return;
+    }
 
     // État de l'application
     const state = {
-        nextPageToken : null,   // null = 1ère page, string = token suivant, false = fin
+        nextPageToken : 'first',
         isLoading     : false,
-        initialized   : false,
+        hasLoadedOnce : false,
+        hasError      : false,
     };
+
+    const supportsIO = typeof window.IntersectionObserver !== 'undefined';
 
     // ──────────────────────────────────────────────
     // Infinite scroll — IntersectionObserver
     // ──────────────────────────────────────────────
 
-    const observer = new IntersectionObserver(
-        ( entries ) => {
-            entries.forEach( ( entry ) => {
-                if ( entry.isIntersecting && ! state.isLoading && state.nextPageToken !== false ) {
-                    loadVideos();
-                }
-            } );
-        },
-        { rootMargin: '200px' }
-    );
+    let observer = null;
 
-    observer.observe( sentinel );
+    if ( supportsIO ) {
+        observer = new IntersectionObserver(
+            ( entries ) => {
+                entries.forEach( ( entry ) => {
+                    if ( entry.isIntersecting && ! state.isLoading && state.nextPageToken !== false ) {
+                        loadVideos();
+                    }
+                } );
+            },
+            { rootMargin: '240px' }
+        );
+
+        observer.observe( sentinel );
+    } else {
+        window.addEventListener( 'scroll', onLegacyScroll, { passive: true } );
+    }
 
     // ──────────────────────────────────────────────
     // Chargement AJAX
@@ -64,9 +77,10 @@
      * Charge la prochaine page de vidéos.
      */
     function loadVideos() {
-        if ( state.isLoading ) return;
+        if ( state.isLoading || state.nextPageToken === false ) return;
 
         state.isLoading = true;
+        state.hasError = false;
         showLoader();
 
         const body = new FormData();
@@ -74,7 +88,7 @@
         body.append( 'nonce',    NONCE );
         body.append( 'perPage',  PER_PAGE );
 
-        if ( state.nextPageToken ) {
+        if ( state.nextPageToken && state.nextPageToken !== 'first' ) {
             body.append( 'pageToken', state.nextPageToken );
         }
 
@@ -97,16 +111,21 @@
                 renderItems( items );
 
                 state.nextPageToken = hasMore ? nextPageToken : false;
-                state.initialized   = true;
+                state.hasLoadedOnce = true;
 
                 if ( ! hasMore ) {
                     showEndMessage();
-                    observer.unobserve( sentinel );
+                    detachInfiniteScroll();
+                }
+
+                if ( items.length === 0 && ! hasMore ) {
+                    showEndMessage();
                 }
             } )
             .catch( ( err ) => {
                 console.error( '[YouTube Médiathèque]', err );
                 renderError( err.message );
+                state.hasError = true;
             } )
             .finally( () => {
                 state.isLoading = false;
@@ -141,6 +160,14 @@
                 card.classList.remove( 'ytm-card--new' );
             } );
         } );
+
+        if ( ! player.hasAttribute( 'data-ready' ) ) {
+            const firstButton = grid.querySelector( '.ytm-card__play' );
+            if ( firstButton ) {
+                firstButton.click();
+                player.setAttribute( 'data-ready', 'true' );
+            }
+        }
     }
 
     /**
@@ -152,44 +179,40 @@
     function createCard( video ) {
         const date = formatDate( video.published );
 
-        const col = document.createElement( 'div' );
-        col.className = 'column is-12-mobile is-6-tablet is-4-desktop';
+        const card = document.createElement( 'article' );
+        card.className = 'ytm-card ytm-card--new';
+        card.setAttribute( 'data-video-id', escAttr( video.id ) );
 
-        col.innerHTML = `
-            <article class="ytm-card ytm-card--new card" data-video-id="${ escAttr( video.id ) }">
-                <div class="ytm-card__thumb card-image" role="img" aria-label="${ escAttr( video.title ) }">
-                    <figure class="image is-16by9">
-                        <img
-                            src="${ escAttr( video.thumbnail ) }"
-                            alt="${ escAttr( video.title ) }"
-                            loading="lazy"
-                            decoding="async"
-                        />
-                    </figure>
-                    <button
-                        class="ytm-play-btn"
-                        aria-label="Lire : ${ escAttr( video.title ) }"
-                        data-video-id="${ escAttr( video.id ) }"
-                        data-title="${ escAttr( video.title ) }"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 48" aria-hidden="true" focusable="false">
-                            <path class="ytm-play-shape" d="M66.52 7.74A8.55 8.55 0 0 0 60.52 1.7C55.19 0 34 0 34 0S12.81 0 7.48 1.7A8.55 8.55 0 0 0 1.48 7.74C0 13.09 0 24 0 24s0 10.91 1.48 16.26A8.55 8.55 0 0 0 7.48 46.3C12.81 48 34 48 34 48s21.19 0 26.52-1.7a8.55 8.55 0 0 0 6-6.04C68 34.91 68 24 68 24s0-10.91-1.48-16.26z"/>
-                            <path class="ytm-play-arrow" d="M27 34l18-10-18-10v20z"/>
-                        </svg>
-                    </button>
-                </div>
-                <div class="ytm-card__body card-content">
-                    <p class="ytm-card__date">${ escHtml( date ) }</p>
-                    <h3 class="ytm-card__title">${ escHtml( video.title ) }</h3>
-                    <p class="ytm-card__channel">${ escHtml( video.channel ) }</p>
-                </div>
-            </article>
+        card.innerHTML = `
+            <div class="ytm-card__thumb" role="img" aria-label="${ escAttr( video.title ) }">
+                <img
+                    src="${ escAttr( video.thumbnail ) }"
+                    alt="${ escAttr( video.title ) }"
+                    loading="lazy"
+                    decoding="async"
+                />
+                <button
+                    type="button"
+                    class="ytm-card__play"
+                    aria-label="Lire : ${ escAttr( video.title ) }"
+                    data-video-id="${ escAttr( video.id ) }"
+                    data-title="${ escAttr( video.title ) }"
+                    data-channel="${ escAttr( video.channel || '' ) }"
+                >
+                    <span class="ytm-card__play-icon" aria-hidden="true"></span>
+                </button>
+            </div>
+            <div class="ytm-card__body">
+                <p class="ytm-card__date">${ escHtml( date ) }</p>
+                <h3 class="ytm-card__title">${ escHtml( video.title ) }</h3>
+                <p class="ytm-card__channel">${ escHtml( video.channel ) }</p>
+            </div>
         `;
 
         // Listener sur le bouton play
-        col.querySelector( '.ytm-play-btn' ).addEventListener( 'click', onPlayClick );
+        card.querySelector( '.ytm-card__play' ).addEventListener( 'click', onPlayClick );
 
-        return col;
+        return card;
     }
 
     /**
@@ -198,18 +221,20 @@
      * @param {string} message Message d'erreur.
      */
     function renderError( message ) {
+        if ( state.hasError ) return;
+
         const div = document.createElement( 'div' );
-        div.className = 'column is-12';
+        div.className = 'ytm-message';
         div.innerHTML = `<p class="ytm-error-message">${ escHtml( message ) }</p>`;
         grid.appendChild( div );
     }
 
     // ──────────────────────────────────────────────
-    // Modal
+    // Lecteur intégré
     // ──────────────────────────────────────────────
 
     /**
-     * Ouvre la modal avec l'embed YouTube.
+     * Charge la vidéo dans le lecteur intégré.
      *
      * @param {Event} e Événement click.
      */
@@ -218,56 +243,38 @@
         const btn     = e.currentTarget;
         const videoId = btn.dataset.videoId;
         const title   = btn.dataset.title;
+        const channel = btn.dataset.channel || '';
 
-        openModal( videoId, title );
-    }
-
-    /**
-     * Construit et affiche la modal.
-     *
-     * @param {string} videoId ID YouTube.
-     * @param {string} title   Titre de la vidéo.
-     */
-    function openModal( videoId, title ) {
-        modalBody.innerHTML = `
-            <div class="ytm-embed-wrap">
-                <iframe
-                    src="https://www.youtube-nocookie.com/embed/${ encodeURIComponent( videoId ) }?autoplay=1&rel=0"
-                    title="${ escAttr( title ) }"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowfullscreen
-                    loading="lazy"
-                ></iframe>
-            </div>
-            <p class="ytm-modal-title">${ escHtml( title ) }</p>
-        `;
-
-        modal.classList.add( 'is-active' );
-        document.documentElement.classList.add( 'is-clipped' );
-
-        modalClose.focus();
-    }
-
-    /**
-     * Ferme la modal et stoppe la vidéo.
-     */
-    function closeModal() {
-        modal.classList.remove( 'is-active' );
-        document.documentElement.classList.remove( 'is-clipped' );
-        // Vider l'iframe pour stopper la lecture
-        modalBody.innerHTML = '';
-    }
-
-    // Fermer via bouton close
-    modalClose.addEventListener( 'click', closeModal );
-    // Fermer via fond
-    modalBg.addEventListener( 'click', closeModal );
-    // Fermer via Échap
-    document.addEventListener( 'keydown', ( e ) => {
-        if ( e.key === 'Escape' && modal.classList.contains( 'is-active' ) ) {
-            closeModal();
+        if ( ! isValidYoutubeId( videoId ) ) {
+            renderError( 'ID video invalide. Recharge la page ou verifie la configuration YouTube.' );
+            return;
         }
-    } );
+
+        const src = `https://www.youtube-nocookie.com/embed/${ encodeURIComponent( videoId ) }?autoplay=1&rel=0`;
+
+        playerFrame.setAttribute( 'src', src );
+        playerFrame.setAttribute( 'title', title || 'Lecteur YouTube' );
+        playerTitle.textContent = title || '';
+        playerChannel.textContent = channel;
+        player.hidden = false;
+
+        grid.querySelectorAll( '.ytm-card.is-active' ).forEach( ( activeCard ) => {
+            activeCard.classList.remove( 'is-active' );
+        } );
+
+        const parentCard = btn.closest( '.ytm-card' );
+        if ( parentCard ) {
+            parentCard.classList.add( 'is-active' );
+        }
+
+        if ( ! state.hasLoadedOnce || ! player.hasAttribute( 'data-user-opened' ) ) {
+            player.scrollIntoView( {
+                behavior: 'smooth',
+                block: 'start',
+            } );
+            player.setAttribute( 'data-user-opened', 'true' );
+        }
+    }
 
     // ──────────────────────────────────────────────
     // UI helpers
@@ -276,6 +283,27 @@
     function showLoader()    { loader.removeAttribute( 'aria-hidden' ); loader.style.display = 'flex'; }
     function hideLoader()    { loader.setAttribute( 'aria-hidden', 'true' ); loader.style.display = 'none'; }
     function showEndMessage(){ endMessage.style.display = 'block'; }
+
+    function detachInfiniteScroll() {
+        if ( observer ) {
+            observer.unobserve( sentinel );
+            observer.disconnect();
+            observer = null;
+        }
+
+        window.removeEventListener( 'scroll', onLegacyScroll );
+    }
+
+    function onLegacyScroll() {
+        if ( state.isLoading || state.nextPageToken === false ) return;
+
+        const triggerDistance = 280;
+        const remaining = document.documentElement.scrollHeight - ( window.scrollY + window.innerHeight );
+
+        if ( remaining <= triggerDistance ) {
+            loadVideos();
+        }
+    }
 
     // ──────────────────────────────────────────────
     // Utilitaires
@@ -324,5 +352,18 @@
     function escAttr( str ) {
         return escHtml( str );
     }
+
+    /**
+     * Verifie le format standard des IDs YouTube (11 caracteres).
+     *
+     * @param {string} id Identifiant YouTube.
+     * @returns {boolean}
+     */
+    function isValidYoutubeId( id ) {
+        return /^[A-Za-z0-9_-]{11}$/.test( String( id || '' ) );
+    }
+
+    // Chargement initial explicite pour eviter les cas ou le sentinel n'intersecte pas immediatement.
+    loadVideos();
 
 } )();

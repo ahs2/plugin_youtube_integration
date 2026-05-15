@@ -206,7 +206,7 @@ class Youtube_Admin {
             wp_die( esc_html__( 'Accès refusé.', 'youtube-mediatheque' ) );
         }
         ?>
-        <div class="wrap ytm-admin-wrap">
+        <div class="wrap ytm-admin-wrap" style="width:100%; ;margin:0 auto;padding:24px 12px;">
 
             <div class="ytm-admin-header">
                 <span class="ytm-admin-logo" aria-hidden="true">
@@ -363,7 +363,7 @@ class Youtube_Admin {
      */
     private function get_admin_inline_css(): string {
         return '
-        .ytm-admin-wrap { max-width: 900px; }
+        .ytm-admin-wrap { width: 100%; }
 
         .ytm-admin-header {
             display: flex;
